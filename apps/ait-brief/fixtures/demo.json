@@ -1,0 +1,5 @@
+{
+  "projectUid":"org-71", "caseUid":"list-3", "revision":"v3", "environment":"qa", "runRole":"member",
+  "expected":"계획 표의 첫 행 표시", "check":"문의하기 버튼 표시", "assertion":null,
+  "step":"표시 대기 5초 초과", "manual":"검토 중", "owner":"미지정", "result":"실패", "display":"P01"
+}
