@@ -7,6 +7,7 @@ Review(path).resume(request_id, decision, authorized, current) -> bool (saved by
 Review(path).count() -> total saved requests
 Saved card is the original dict, stored as JSON in review_decisions.card.
 """
+
 import json
 import sqlite3
 import threading
@@ -16,7 +17,11 @@ import pytest
 
 from review import Review
 
-CARD = {"caseUid": "C-1", "question": "계획과 검사 설명이 다릅니다. 확인할까요?", "evidence": ["E1", "E2"]}
+CARD = {
+    "caseUid": "C-1",
+    "question": "계획과 검사 설명이 다릅니다. 확인할까요?",
+    "evidence": ["E1", "E2"],
+}
 
 
 def yes(card):
@@ -34,7 +39,12 @@ def db(tmp_path):
 
 def saved_cards(path):
     with sqlite3.connect(path) as conn:
-        return [json.loads(c) for (c,) in conn.execute("SELECT card FROM review_decisions WHERE card IS NOT NULL")]
+        return [
+            json.loads(c)
+            for (c,) in conn.execute(
+                "SELECT card FROM review_decisions WHERE card IS NOT NULL"
+            )
+        ]
 
 
 def test_start_pauses_without_saving(db):
@@ -154,7 +164,9 @@ def test_concurrent_approvals_same_instance_save_once(db):
     r = Review(db)
     r.start("R1", CARD)
     with ThreadPoolExecutor(8) as pool:
-        results = list(pool.map(lambda _: r.resume("R1", "approve", yes, yes), range(8)))
+        results = list(
+            pool.map(lambda _: r.resume("R1", "approve", yes, yes), range(8))
+        )
     assert results.count(True) == 1
     assert r.count() == 1
 
@@ -186,7 +198,9 @@ def test_concurrent_cancel_and_approve_first_decision_wins(db):
     with ThreadPoolExecutor(2) as pool:
         approved, cancelled = pool.map(act, ["approve", "cancel"])
     with sqlite3.connect(db) as conn:
-        (decision, card), = conn.execute("SELECT decision, card FROM review_decisions").fetchall()
+        ((decision, card),) = conn.execute(
+            "SELECT decision, card FROM review_decisions"
+        ).fetchall()
     assert cancelled is False
     assert (decision == "approve") == approved == (card is not None)
     assert Review(db).count() == (1 if approved else 0)

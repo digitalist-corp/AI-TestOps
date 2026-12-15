@@ -4,6 +4,7 @@ The first decision per request_id wins (PRIMARY KEY + INSERT OR IGNORE), so dupl
 late, concurrent or post-restart signals never save twice or override a rejection.
 Local outbox only; nothing is sent to a real server.
 """
+
 import json
 import sqlite3
 import threading
@@ -23,7 +24,9 @@ class State(TypedDict, total=False):
 
 class Review:
     def __init__(self, path):
-        self._db = sqlite3.connect(path, timeout=30, isolation_level=None, check_same_thread=False)
+        self._db = sqlite3.connect(
+            path, timeout=30, isolation_level=None, check_same_thread=False
+        )
         self._db.execute(
             "CREATE TABLE IF NOT EXISTS review_decisions"
             " (request_id TEXT PRIMARY KEY, decision TEXT NOT NULL, card TEXT)"
@@ -34,15 +37,20 @@ class Review:
         graph.add_edge(START, "review")
         graph.add_edge("review", END)
         self._graph = graph.compile(checkpointer=saver)
-        self._lock = threading.Lock()  # in-process; cross-process safety comes from the PK
+        self._lock = (
+            threading.Lock()
+        )  # in-process; cross-process safety comes from the PK
 
     def _review(self, state, config):
         answer = interrupt(state["card"])  # pauses here until resume()
         save = answer["decision"] == "approve" and answer["ok"]
         cur = self._db.execute(
             "INSERT OR IGNORE INTO review_decisions VALUES (?, ?, ?)",
-            (config["configurable"]["thread_id"], answer["decision"],
-             json.dumps(state["card"], ensure_ascii=False) if save else None),
+            (
+                config["configurable"]["thread_id"],
+                answer["decision"],
+                json.dumps(state["card"], ensure_ascii=False) if save else None,
+            ),
         )
         return {"saved": save and cur.rowcount == 1}
 
@@ -52,9 +60,10 @@ class Review:
         json.dumps(card)  # reject non-JSON cards before they reach the checkpoint
         cfg = {"configurable": {"thread_id": request_id}}
         with self._lock:
-            if self._graph.get_state(cfg).values:
-                return  # already pending or decided: never reopen or replace the card
-            self._graph.invoke({"card": card}, cfg)
+            if not self._graph.get_state(cfg).values:
+                self._graph.invoke({"card": card}, cfg)
+            state = self._graph.get_state(cfg)
+            return state.values["card"] if state.interrupts else None
 
     def resume(self, request_id, decision, authorized, current):
         if decision not in DECISIONS:
@@ -67,7 +76,9 @@ class Review:
             card = state.values["card"]
             # Re-read permission and latest result right before approving.
             ok = decision == "approve" and authorized(card) and current(card)
-            out = self._graph.invoke(Command(resume={"decision": decision, "ok": bool(ok)}), cfg)
+            out = self._graph.invoke(
+                Command(resume={"decision": decision, "ok": bool(ok)}), cfg
+            )
             return bool(out.get("saved"))
 
     def count(self):

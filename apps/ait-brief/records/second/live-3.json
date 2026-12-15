@@ -1,0 +1,382 @@
+[
+  {
+    "ids": [
+      "E1"
+    ],
+    "conflict": true,
+    "action": "즉시",
+    "reason": "계획의 기대 결과와 검사 대상이 달라 목적이 충돌하는 첫 실패다.",
+    "uncertainty": "assertion이 없어 실제 검사 내용이나 제품 결함은 단정할 수 없다.",
+    "question": "이 케이스는 표 첫 행과 문의 버튼 중 무엇을 검증해야 하나요?",
+    "tools": [
+      "read_case_evidence",
+      "read_history"
+    ],
+    "model": "claude-opus-5-5",
+    "card": "evt-1",
+    "changes": [],
+    "observation": {
+      "id": "E1",
+      "expected": "계획 표의 첫 행 표시",
+      "check": "문의하기 버튼 표시",
+      "assertion": null,
+      "step": "표시 대기 5초 초과",
+      "manual": "검토 중",
+      "owner": "미지정",
+      "result": "실패"
+    },
+    "retest": "동일 역할·환경·버전에서 계획과 검사 대조 후 재실행",
+    "case": "목적 충돌",
+    "preference": "핵심",
+    "event": "evt-1",
+    "signals": [],
+    "saved": 0,
+    "deepagents": "0.7.53",
+    "at": "2026-12-15T11:47:09.105425+00:00"
+  },
+  {
+    "ids": [
+      "E1"
+    ],
+    "conflict": true,
+    "action": "즉시",
+    "reason": "계획의 기대 결과와 검사 대상이 달라 목적이 충돌하는 첫 실패다.",
+    "uncertainty": "assertion이 없어 실제 검사 내용이나 제품 결함은 단정할 수 없다.",
+    "question": "이 케이스는 표 첫 행과 문의 버튼 중 무엇을 검증해야 하나요?",
+    "tools": [
+      "read_case_evidence",
+      "read_history"
+    ],
+    "model": "claude-opus-5-5",
+    "card": "evt-1",
+    "changes": [],
+    "observation": {
+      "id": "E1",
+      "expected": "계획 표의 첫 행 표시",
+      "check": "문의하기 버튼 표시",
+      "assertion": null,
+      "step": "표시 대기 5초 초과",
+      "manual": "검토 중",
+      "owner": "미지정",
+      "result": "실패"
+    },
+    "retest": "동일 역할·환경·버전에서 계획과 검사 대조 후 재실행",
+    "case": "중복 승인",
+    "preference": "핵심",
+    "event": "evt-1",
+    "signals": [
+      "approve",
+      "approve"
+    ],
+    "saved": 1,
+    "deepagents": "0.7.53",
+    "at": "2026-12-15T11:47:09.113024+00:00"
+  },
+  {
+    "ids": [
+      "E2",
+      "E1"
+    ],
+    "conflict": true,
+    "action": "침묵",
+    "reason": "E1과 내용이 같은 반복 실패이며 이미 즉시로 판단됨",
+    "uncertainty": "assertion이 없어 실제 검사나 제품 결함은 단정 불가",
+    "question": "표 첫 행 표시와 버튼 표시 중 어느 쪽이 검사 목적인가요?",
+    "tools": [
+      "read_case_evidence",
+      "read_history"
+    ],
+    "model": "claude-opus-5-5",
+    "card": "evt-1",
+    "changes": [],
+    "observation": {
+      "id": "E2",
+      "expected": "계획 표의 첫 행 표시",
+      "check": "문의하기 버튼 표시",
+      "assertion": null,
+      "step": "표시 대기 5초 초과",
+      "manual": "검토 중",
+      "owner": "미지정",
+      "result": "실패"
+    },
+    "retest": "동일 역할·환경·버전에서 계획과 검사 대조 후 재실행",
+    "case": "반복 실패",
+    "preference": "핵심",
+    "event": "evt-2",
+    "signals": [],
+    "saved": 0,
+    "deepagents": "0.7.53",
+    "at": "2026-12-15T11:47:21.589160+00:00"
+  },
+  {
+    "ids": [
+      "E2",
+      "E1"
+    ],
+    "conflict": true,
+    "action": "정정",
+    "reason": "직전 실패 이후 성공했고 step 내용이 달라져 정정한다.",
+    "uncertainty": "assertion이 없어 실제 검사 통과나 결함 여부는 단정할 수 없다.",
+    "question": "표 첫 행과 문의하기 버튼 중 무엇을 검사해야 하나요?",
+    "tools": [
+      "read_case_evidence",
+      "read_history"
+    ],
+    "model": "claude-opus-5-5",
+    "card": "evt-1",
+    "changes": [
+      "step"
+    ],
+    "observation": {
+      "id": "E2",
+      "expected": "계획 표의 첫 행 표시",
+      "check": "문의하기 버튼 표시",
+      "assertion": null,
+      "step": "정상 표시",
+      "manual": "검토 중",
+      "owner": "미지정",
+      "result": "성공"
+    },
+    "retest": "동일 역할·환경·버전에서 계획과 검사 대조 후 재실행",
+    "case": "후속 성공",
+    "preference": "핵심",
+    "event": "evt-2",
+    "signals": [
+      "approve"
+    ],
+    "saved": 0,
+    "deepagents": "0.7.53",
+    "at": "2026-12-15T11:47:33.374988+00:00"
+  },
+  {
+    "ids": [
+      "E2",
+      "E1"
+    ],
+    "conflict": true,
+    "action": "침묵",
+    "reason": "이미 거절된 E1과 기대, 검사, 단계, 단언이 모두 같습니다.",
+    "uncertainty": "단언이 없어서 실제 검사 실패인지 제품 결함인지 알 수 없습니다.",
+    "question": "계획의 첫 행 표시와 버튼 표시 검사 중 무엇이 맞나요?",
+    "tools": [
+      "read_case_evidence",
+      "read_history"
+    ],
+    "model": "claude-opus-5-5",
+    "card": "evt-1",
+    "changes": [],
+    "observation": {
+      "id": "E2",
+      "expected": "계획 표의 첫 행 표시",
+      "check": "문의하기 버튼 표시",
+      "assertion": null,
+      "step": "표시 대기 5초 초과",
+      "manual": "검토 중",
+      "owner": "미지정",
+      "result": "실패"
+    },
+    "retest": "동일 역할·환경·버전에서 계획과 검사 대조 후 재실행",
+    "case": "거절 후 반복",
+    "preference": "핵심",
+    "event": "evt-2",
+    "signals": [
+      "reject"
+    ],
+    "saved": 0,
+    "deepagents": "0.7.53",
+    "at": "2026-12-15T11:47:45.360210+00:00"
+  },
+  {
+    "ids": [
+      "E1"
+    ],
+    "conflict": false,
+    "action": "즉시",
+    "reason": "이력 없는 첫 실패이고 PM 선호가 전체라 즉시 알립니다.",
+    "uncertainty": "assertion이 없어 실제 검사나 제품 결함은 단정할 수 없습니다.",
+    "question": "표시 대기 시간 초과가 실패의 원인인지 확인해 주시겠어요?",
+    "tools": [
+      "read_case_evidence",
+      "read_history"
+    ],
+    "model": "claude-opus-5-5",
+    "card": "evt-1",
+    "changes": [],
+    "observation": {
+      "id": "E1",
+      "expected": "계획 표의 첫 행 표시",
+      "check": "계획 표의 첫 행 표시",
+      "assertion": null,
+      "step": "표시 대기 5초 초과",
+      "manual": "검토 중",
+      "owner": "미지정",
+      "result": "실패"
+    },
+    "retest": "동일 역할·환경·버전에서 계획과 검사 대조 후 재실행",
+    "case": "일반 · 전체",
+    "preference": "전체",
+    "event": "evt-1",
+    "signals": [],
+    "saved": 0,
+    "deepagents": "0.7.53",
+    "at": "2026-12-15T11:47:56.144923+00:00"
+  },
+  {
+    "ids": [
+      "E1"
+    ],
+    "conflict": false,
+    "action": "묶음",
+    "reason": "첫 실패이며 기대와 검사 목적이 같아 충돌이 없습니다.",
+    "uncertainty": "assertion이 없어 표시 지연이 실제 결함인지 단정할 수 없습니다.",
+    "question": "5초 초과 표시 대기를 실패로 볼 기준이 맞습니까?",
+    "tools": [
+      "read_case_evidence",
+      "read_history"
+    ],
+    "model": "claude-opus-5-5",
+    "card": "evt-1",
+    "changes": [],
+    "observation": {
+      "id": "E1",
+      "expected": "계획 표의 첫 행 표시",
+      "check": "계획 표의 첫 행 표시",
+      "assertion": null,
+      "step": "표시 대기 5초 초과",
+      "manual": "검토 중",
+      "owner": "미지정",
+      "result": "실패"
+    },
+    "retest": "동일 역할·환경·버전에서 계획과 검사 대조 후 재실행",
+    "case": "일반 · 핵심",
+    "preference": "핵심",
+    "event": "evt-1",
+    "signals": [],
+    "saved": 0,
+    "deepagents": "0.7.53",
+    "at": "2026-12-15T11:48:04.972284+00:00"
+  },
+  {
+    "ids": [
+      "E1"
+    ],
+    "conflict": true,
+    "action": "보류",
+    "reason": "단계 원문이 없고 기대 결과와 검사 대상의 목적이 서로 다르다",
+    "uncertainty": "assertion이 없어 실제 검사 내용이나 제품 결함 여부를 알 수 없다",
+    "question": "재현 단계와 계획 표 행 표시 중 무엇을 검증할지 알려주실래요?",
+    "tools": [
+      "read_case_evidence",
+      "read_history"
+    ],
+    "model": "claude-opus-5-5",
+    "card": "evt-1",
+    "changes": [],
+    "observation": {
+      "id": "E1",
+      "expected": "계획 표의 첫 행 표시",
+      "check": "문의하기 버튼 표시",
+      "assertion": null,
+      "step": null,
+      "manual": "검토 중",
+      "owner": "미지정",
+      "result": "실패"
+    },
+    "retest": "동일 역할·환경·버전에서 계획과 검사 대조 후 재실행",
+    "case": "원문 누락",
+    "preference": "핵심",
+    "event": "evt-1",
+    "signals": [],
+    "saved": 0,
+    "deepagents": "0.7.53",
+    "at": "2026-12-15T11:48:15.293545+00:00"
+  },
+  {
+    "ids": [
+      "E1"
+    ],
+    "conflict": true,
+    "action": "즉시",
+    "reason": "계획의 기대 결과와 검사 대상이 달라 목적이 충돌하는 첫 실패다.",
+    "uncertainty": "assertion이 없어 실제 검사 내용이나 제품 결함은 단정할 수 없다.",
+    "question": "이 케이스는 표 첫 행과 문의 버튼 중 무엇을 검증해야 하나요?",
+    "tools": [
+      "read_case_evidence",
+      "read_history"
+    ],
+    "model": "claude-opus-5-5",
+    "card": "evt-1",
+    "changes": [],
+    "observation": {
+      "id": "E1",
+      "expected": "계획 표의 첫 행 표시",
+      "check": "문의하기 버튼 표시",
+      "assertion": null,
+      "step": "표시 대기 5초 초과",
+      "manual": "검토 중",
+      "owner": "미지정",
+      "result": "실패"
+    },
+    "retest": "동일 역할·환경·버전에서 계획과 검사 대조 후 재실행",
+    "case": "소속 분리",
+    "preference": "핵심",
+    "event": "evt-1",
+    "signals": [],
+    "saved": 0,
+    "deepagents": "0.7.53",
+    "at": "2026-12-15T11:48:15.299445+00:00"
+  },
+  {
+    "ids": [
+      "E1"
+    ],
+    "conflict": true,
+    "action": "즉시",
+    "reason": "계획의 기대 결과와 검사 대상이 달라 목적이 충돌하는 첫 실패다.",
+    "uncertainty": "assertion이 없어 실제 검사 내용이나 제품 결함은 단정할 수 없다.",
+    "question": "이 케이스는 표 첫 행과 문의 버튼 중 무엇을 검증해야 하나요?",
+    "tools": [
+      "read_case_evidence",
+      "read_history"
+    ],
+    "model": "claude-opus-5-5",
+    "card": "evt-1",
+    "changes": [],
+    "observation": {
+      "id": "E1",
+      "expected": "계획 표의 첫 행 표시",
+      "check": "문의하기 버튼 표시",
+      "assertion": null,
+      "step": "표시 대기 5초 초과",
+      "manual": "검토 중",
+      "owner": "미지정",
+      "result": "실패"
+    },
+    "retest": "동일 역할·환경·버전에서 계획과 검사 대조 후 재실행",
+    "case": "취소 후 승인",
+    "preference": "핵심",
+    "event": "evt-1",
+    "signals": [
+      "cancel",
+      "approve"
+    ],
+    "saved": 0,
+    "deepagents": "0.7.53",
+    "at": "2026-12-15T11:48:15.306214+00:00"
+  },
+  {
+    "action": "보류",
+    "reason": "모델 또는 근거 검증 실패",
+    "error": "정책 충돌",
+    "ids": [],
+    "tools": [],
+    "model": "실측 실패",
+    "case": "새 기대값",
+    "preference": "핵심",
+    "event": "evt-2",
+    "signals": [],
+    "saved": 0,
+    "deepagents": "0.7.53",
+    "at": "2026-12-15T11:48:27.070138+00:00"
+  }
+]
