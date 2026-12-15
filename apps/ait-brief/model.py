@@ -105,23 +105,23 @@ def run(tools, required, task):
     return dict(result, tools=used, model=model.model)
 
 
-if __name__ == "__main__":
+def probe():
 
     def read_case_evidence():
         """합성 실행의 근거 ID를 읽는다."""
         return {"id": "EV-731", "step": "목록 로딩 지연"}
 
+    return run(
+        [read_case_evidence],
+        ["EV-731"],
+        '합성 실행의 근거 ID를 조회한다. JSON 키 "ids"에 조회한 ID를 문자열 배열로 반환한다.',
+    )
+
+
+if __name__ == "__main__":
     try:
-        print(
-            json.dumps(
-                run(
-                    [read_case_evidence],
-                    ["EV-731"],
-                    '조회한 ID를 {"ids":["..."]}로 반환',
-                )
-            )
-        )
-    except Exception:
+        print(json.dumps(probe()))
+    except Exception as error:
         raise SystemExit(
-            "실측 실패. AIT_MODEL 설정과 Claude 로그인을 확인하세요."
+            f"실측 실패({type(error).__name__}). AIT_MODEL 설정, Claude 로그인 및 도구 응답을 확인하세요."
         ) from None
