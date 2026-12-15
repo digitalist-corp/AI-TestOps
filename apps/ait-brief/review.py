@@ -1,0 +1,76 @@
+"""#211 approval gate: LangGraph interrupt + SqliteSaver checkpoint + SQLite outbox.
+
+The first decision per request_id wins (PRIMARY KEY + INSERT OR IGNORE), so duplicate,
+late, concurrent or post-restart signals never save twice or override a rejection.
+Local outbox only; nothing is sent to a real server.
+"""
+import json
+import sqlite3
+import threading
+from typing import TypedDict
+
+from langgraph.checkpoint.sqlite import SqliteSaver
+from langgraph.graph import END, START, StateGraph
+from langgraph.types import Command, interrupt
+
+DECISIONS = {"approve", "reject", "cancel", "expire"}
+
+
+class State(TypedDict, total=False):
+    card: dict
+    saved: bool
+
+
+class Review:
+    def __init__(self, path):
+        self._db = sqlite3.connect(path, timeout=30, isolation_level=None, check_same_thread=False)
+        self._db.execute(
+            "CREATE TABLE IF NOT EXISTS review_decisions"
+            " (request_id TEXT PRIMARY KEY, decision TEXT NOT NULL, card TEXT)"
+        )
+        saver = SqliteSaver(sqlite3.connect(path, timeout=30, check_same_thread=False))
+        graph = StateGraph(State)
+        graph.add_node("review", self._review)
+        graph.add_edge(START, "review")
+        graph.add_edge("review", END)
+        self._graph = graph.compile(checkpointer=saver)
+        self._lock = threading.Lock()  # in-process; cross-process safety comes from the PK
+
+    def _review(self, state, config):
+        answer = interrupt(state["card"])  # pauses here until resume()
+        save = answer["decision"] == "approve" and answer["ok"]
+        cur = self._db.execute(
+            "INSERT OR IGNORE INTO review_decisions VALUES (?, ?, ?)",
+            (config["configurable"]["thread_id"], answer["decision"],
+             json.dumps(state["card"], ensure_ascii=False) if save else None),
+        )
+        return {"saved": save and cur.rowcount == 1}
+
+    def start(self, request_id, card):
+        if not isinstance(card, dict):
+            raise TypeError("card must be a dict")
+        json.dumps(card)  # reject non-JSON cards before they reach the checkpoint
+        cfg = {"configurable": {"thread_id": request_id}}
+        with self._lock:
+            if self._graph.get_state(cfg).values:
+                return  # already pending or decided: never reopen or replace the card
+            self._graph.invoke({"card": card}, cfg)
+
+    def resume(self, request_id, decision, authorized, current):
+        if decision not in DECISIONS:
+            raise ValueError(f"unknown decision: {decision}")
+        cfg = {"configurable": {"thread_id": request_id}}
+        with self._lock:
+            state = self._graph.get_state(cfg)
+            if not state.interrupts:
+                return False  # never started, or already decided
+            card = state.values["card"]
+            # Re-read permission and latest result right before approving.
+            ok = decision == "approve" and authorized(card) and current(card)
+            out = self._graph.invoke(Command(resume={"decision": decision, "ok": bool(ok)}), cfg)
+            return bool(out.get("saved"))
+
+    def count(self):
+        return self._db.execute(
+            "SELECT COUNT(*) FROM review_decisions WHERE card IS NOT NULL"
+        ).fetchone()[0]
