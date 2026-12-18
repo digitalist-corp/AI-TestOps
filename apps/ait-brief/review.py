@@ -9,17 +9,26 @@ import json
 import sqlite3
 import threading
 from typing import TypedDict
+from uuid import uuid4
 
 from langgraph.checkpoint.sqlite import SqliteSaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import Command, interrupt
 
 DECISIONS = {"approve", "reject", "cancel", "expire"}
+STATUS = {
+    "approve": "APPROVED",
+    "reject": "REJECTED",
+    "cancel": "CANCELLED",
+    "expire": "EXPIRED",
+    "stale": "STALE",  # approved, but the latest result changed: nothing saved
+}
 
 
 class State(TypedDict, total=False):
     card: dict
     saved: bool
+    by: str
 
 
 class Review:
@@ -43,16 +52,18 @@ class Review:
 
     def _review(self, state, config):
         answer = interrupt(state["card"])  # pauses here until resume()
-        save = answer["decision"] == "approve" and answer["ok"]
+        decision = answer["decision"]
+        save = decision == "approve" and answer["current"]
         cur = self._db.execute(
             "INSERT OR IGNORE INTO review_decisions VALUES (?, ?, ?)",
             (
                 config["configurable"]["thread_id"],
-                answer["decision"],
+                "stale" if decision == "approve" and not save else decision,
                 json.dumps(state["card"], ensure_ascii=False) if save else None,
             ),
         )
-        return {"saved": save and cur.rowcount == 1}
+        # "by" lets a caller tell its own run from a finished state replayed to a late racer
+        return {"saved": save and cur.rowcount == 1, "by": answer["by"]}
 
     def start(self, request_id, card):
         if not isinstance(card, dict):
@@ -74,12 +85,31 @@ class Review:
             if not state.interrupts:
                 return False  # never started, or already decided
             card = state.values["card"]
-            # Re-read permission and latest result right before approving.
-            ok = decision == "approve" and authorized(card) and current(card)
+            # Re-read permission and latest result right before deciding.
+            # A caller without permission never closes the request: it stays pending for the PM.
+            if not authorized(card):
+                return False
+            fresh = decision != "approve" or bool(current(card))
+            by = uuid4().hex
             out = self._graph.invoke(
-                Command(resume={"decision": decision, "ok": bool(ok)}), cfg
+                Command(resume={"decision": decision, "current": fresh, "by": by}), cfg
             )
-            return bool(out.get("saved"))
+            return bool(out.get("saved")) and out.get("by") == by
+
+    def status(self, request_id):
+        """None if unknown, else {"status", "saved", "card"} — survives restarts."""
+        state = self._graph.get_state({"configurable": {"thread_id": request_id}})
+        if not state.values:
+            return None
+        row = self._db.execute(
+            "SELECT decision, card FROM review_decisions WHERE request_id = ?",
+            (request_id,),
+        ).fetchone()
+        return {
+            "status": STATUS[row[0]] if row else "PENDING",
+            "saved": bool(row and row[1] is not None),
+            "card": state.values["card"],
+        }
 
     def count(self):
         return self._db.execute(

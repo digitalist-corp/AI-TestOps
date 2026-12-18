@@ -45,6 +45,40 @@ import type {
 } from '@/types';
 import { parseChatStreamEvent, readSseStream } from '@/lib/sseParser';
 
+/**
+ * AIT Brief 근거 검토 (결함 펼침). 서버가 실제 결함 · 계획으로 근거를 만들고, 로컬 Python 어댑터(Deep Agents)가 판단한다.
+ * status: DISABLED(어댑터 미연결) · NOT_ANALYZED · PENDING(PM 결정 대기) · APPROVED(로컬 발신함 1건) · REJECTED · CANCELLED ·
+ * EXPIRED · STALE(최신 결과가 바뀌어 저장 안 함) · BUNDLED · SILENT · DEFERRED(근거 부족) · CORRECTED(후속 성공).
+ */
+export type AitBriefStatus =
+  | 'DISABLED' | 'NOT_ANALYZED' | 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED' | 'EXPIRED' | 'STALE'
+  | 'BUNDLED' | 'SILENT' | 'DEFERRED' | 'CORRECTED';
+/** 어댑터가 만든 카드. observation 은 서버가 정리해 보낸 근거 원본(모델이 바꾸지 못한다), model 이 '모의'면 모의 판단 */
+export type AitBriefCard = {
+  ids?: string[];
+  action?: string;
+  reason?: string;
+  uncertainty?: string;
+  question?: string;
+  conflict?: boolean;
+  model?: string;
+  tools?: string[];
+  changes?: string[];
+  retest?: string;
+  error?: string;
+  observation?: Partial<Record<'id' | 'expected' | 'check' | 'assertion' | 'step' | 'result' | 'owner', string | null>>;
+};
+export type AitBriefView = {
+  requestId: string;
+  status: AitBriefStatus;
+  /** 결함이 아직 미해결이고 카드가 지금 근거와 같다 */
+  fresh: boolean;
+  /** PM · 관리자 */
+  canDecide: boolean;
+  saved: boolean;
+  card: AitBriefCard | null;
+};
+
 const TOKEN_KEY = 'playops_token';
 const USER_KEY = 'playops_user';
 
@@ -622,6 +656,23 @@ export const api = {
       request<import('@/types').AppFixView>(`/api/projects/${projectId}/defects/fix-proposals`, {
         method: 'POST',
         body: JSON.stringify({ specPath: key.specPath, grep: key.grep, executionId }),
+      }),
+    /** AIT Brief 카드와 결정 상태 (새로고침해도 서버가 기억한다) */
+    brief: (projectId: string, key: import('@/types').PlanItemKey) =>
+      request<AitBriefView>(
+        `/api/projects/${projectId}/defects/brief?${new URLSearchParams({ specPath: key.specPath, grep: key.grep })}`,
+      ),
+    /** PM · 관리자: 근거 검토 요청. 같은 근거면 기존 카드 · 결정을 돌려준다 */
+    analyzeBrief: (projectId: string, key: import('@/types').PlanItemKey) =>
+      request<AitBriefView>(`/api/projects/${projectId}/defects/brief`, {
+        method: 'POST',
+        body: JSON.stringify({ specPath: key.specPath, grep: key.grep }),
+      }),
+    /** PM · 관리자: 승인 · 거절. 서버가 결정 직전에 권한 · 최신 결과를 다시 확인한다 */
+    decideBrief: (projectId: string, key: import('@/types').PlanItemKey, requestId: string, decision: 'approve' | 'reject') =>
+      request<AitBriefView>(`/api/projects/${projectId}/defects/brief/decision`, {
+        method: 'POST',
+        body: JSON.stringify({ specPath: key.specPath, grep: key.grep, requestId, decision }),
       }),
   },
 

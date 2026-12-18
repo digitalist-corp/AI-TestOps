@@ -57,7 +57,7 @@ def decide(current, pref="전체", live=False):
         )
         changes = validate(data, e, history, pref)
     except Exception as error:
-        row["status"] = "조회 오류"
+        # status stays "기록": a failed judgment must not silence the next identical failure
         return dict(
             action="보류",
             reason="모델 또는 근거 검증 실패",
@@ -71,6 +71,12 @@ def decide(current, pref="전체", live=False):
                 "정책 충돌",
                 "카드 누락",
                 "인용 불일치",
+                "카드 필드 오류",
+                "근거 불일치",
+                "충돌 판정 불일치",
+                "카드 길이 초과",
+                "지시문 의심",
+                "단정 금지",
             )
             else type(error).__name__,
             ids=[],
