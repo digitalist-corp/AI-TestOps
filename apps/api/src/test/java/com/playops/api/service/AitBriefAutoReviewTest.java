@@ -23,6 +23,7 @@ class AitBriefAutoReviewTest {
         when(brief.enabled()).thenReturn(true);
         worker.process("p", 2L);
         verifyNoInteractions(settings, defects);
+        when(ai.getDefaultProvider()).thenReturn(AiModelProvider.GPT);
         when(ai.hasKey(AiModelProvider.GPT)).thenReturn(true);
         worker.process("p", 2L);
         verifyNoInteractions(defects);

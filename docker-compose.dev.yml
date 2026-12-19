@@ -71,7 +71,8 @@ services:
       - "${API_DEBUG_PORT:-5005}:5005"
     depends_on:
       ait-brief:
-        condition: service_healthy
+        condition: service_started
+        required: false
       postgres:
         condition: service_healthy
     volumes:
