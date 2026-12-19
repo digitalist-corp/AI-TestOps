@@ -17,6 +17,19 @@ services:
       timeout: 3s
       retries: 10
 
+  ait-brief:
+    build: ./apps/ait-brief
+    restart: unless-stopped
+    environment:
+      AIT_GATEWAY: http://api:8080/internal/ait-brief/chat
+    volumes:
+      - brief-auth:/auth
+      - brief-data:/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket; socket.create_connection(('127.0.0.1',8765),2).close()"]
+      interval: 5s
+      timeout: 3s
+      retries: 18
   api:
     build:
       context: ./apps/api
@@ -24,6 +37,8 @@ services:
     container_name: playops-api
     restart: unless-stopped
     environment:
+      PLAYOPS_AITBRIEF_URL: http://ait-brief:8765
+      PLAYOPS_AITBRIEF_CREDENTIALFILE: /brief-auth/adapter
       SPRING_PROFILES_ACTIVE: dev
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-playops}
       SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-playops}
@@ -55,9 +70,13 @@ services:
       - "${API_PORT:-8080}:8080"
       - "${API_DEBUG_PORT:-5005}:5005"
     depends_on:
+      ait-brief:
+        condition: service_started
+        required: false
       postgres:
         condition: service_healthy
     volumes:
+      - brief-auth:/brief-auth:ro
       - ./apps/api:/app
       - ./storage:/storage
       - ./playwright-projects:/playwright-projects
@@ -125,5 +144,7 @@ services:
       retries: 10
 
 volumes:
+  brief-auth:
+  brief-data:
   api-gradle-cache:
   web-node-modules:

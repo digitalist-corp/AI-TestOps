@@ -58,6 +58,7 @@ public class TestExecutionService {
     private final SlackNotificationService slackNotificationService;
     private final NotificationService notificationService;
     private final FixProposalService fixProposalService;
+    private final AitBriefAutoReview briefAutoReview;
     private final LoginSessionService loginSessionService;
     private final ObjectMapper objectMapper = new ObjectMapper();
     private final Map<Long, Process> activeProcesses = new ConcurrentHashMap<>();
@@ -95,11 +96,13 @@ public class TestExecutionService {
             LoginSessionService loginSessionService,
             SiteMapPromptService siteMapPromptService,
             NotificationService notificationService,
-            FixProposalService fixProposalService
+            FixProposalService fixProposalService,
+            @org.springframework.context.annotation.Lazy AitBriefAutoReview briefAutoReview
     ) {
         this.siteMapPromptService = siteMapPromptService;
         this.notificationService = notificationService;
         this.fixProposalService = fixProposalService;
+        this.briefAutoReview = briefAutoReview;
         this.executionRepository = executionRepository;
         this.executionCaseResultRepository = executionCaseResultRepository;
         this.projectService = projectService;
@@ -241,6 +244,13 @@ public class TestExecutionService {
                 );
             }
             executionRepository.save(execution);
+            if (execution.getStatus() == ExecutionStatus.FAILED && !"AI_POST_APPLY".equals(execution.getSource())) {
+                try {
+                    briefAutoReview.enqueue(execution.getProjectId(), execution.getId());
+                } catch (RuntimeException e) {
+                    log.warn("자동 검토 예약 실패 execution={} error={}", execution.getId(), e.getClass().getSimpleName());
+                }
+            }
             notifyFailureIfNeeded(execution, project);
             notificationService.executionFinished(execution, project);
             fixProposalService.onExecutionFinished(execution, project);

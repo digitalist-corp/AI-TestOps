@@ -5,6 +5,8 @@ import type { CaseFocus, Defect, DefectFilter, DefectResponse, DefectStatus, Pla
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import { AppFixProposalPanel, FIX_CATEGORY, isFixCandidate } from '@/components/project/AppFixProposal';
+import { useAccess } from '@/lib/access';
+import { AitBriefPanel, BriefPreferences } from '@/components/project/AitBriefPanel';
 import { useAiEnabled } from '@/lib/aiEnabled';
 import { screenName } from '@/lib/coverage';
 import { assigneeLabel, planKey } from '@/lib/plan';
@@ -51,6 +53,8 @@ export function DefectsTab({
   /** 펼친 결함 (결함 보기) */
   const [expanded, setExpanded] = useState<string | null>(null);
   const ai = useAiEnabled();
+  const access = useAccess();
+  const [briefRevision, setBriefRevision] = useState(0);
 
   useEffect(() => {
     let alive = true;
@@ -129,6 +133,15 @@ export function DefectsTab({
           </Button>
         </div>
       </div>
+
+      {access.me?.id && access.canManage(projectId) ? (
+        <BriefPreferences
+          key={`${projectId}-${access.me.id}`}
+          projectId={projectId}
+          aiEnabled={ai.enabled}
+          onSaved={() => setBriefRevision((n) => n + 1)}
+        />
+      ) : null}
 
       <div className="flex flex-wrap items-center gap-3">
         <select
@@ -307,6 +320,13 @@ export function DefectsTab({
                             {d.errorMessage}
                           </pre>
                         )}
+                        {/* 근거 검토 카드 · 결정은 AI 를 꺼도 본다. 새 검토 요청만 AI 를 켠 사용자가 한다 */}
+                        <AitBriefPanel
+                          key={`${projectId}-${access.me?.id}-${refreshKey}-${briefRevision}`}
+                          projectId={projectId}
+                          defectKey={{ specPath: d.specPath, grep: d.grep }}
+                          requestBlockedReason={ai.enabled ? null : 'AI를 꺼 두어 새 검토는 요청하지 않아요. 이미 만든 카드와 결정은 볼 수 있어요.'}
+                        />
                         {isFixCandidate(d.fixCategory) && (
                           <>
                             {/* 이미 만든 결과 · 근거는 AI 를 꺼도 본다. 새 분석만 AI 를 켠 사용자가 요청한다 */}
