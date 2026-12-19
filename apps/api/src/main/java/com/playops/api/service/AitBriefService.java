@@ -74,8 +74,19 @@ public class AitBriefService {
     private String token;
 
     @Value("${playops.ait-brief.credential-file:}")
-    void useSharedCredential(String file) throws java.io.IOException {
-        if (!file.isBlank()) token = java.nio.file.Files.readString(java.nio.file.Path.of(file)).strip();
+    private String credentialFile = "";
+
+    public static String readCredential(String file) {
+        try {
+            String value = java.nio.file.Files.readString(java.nio.file.Path.of(file)).strip();
+            return value.length() >= 32 ? value : "";
+        } catch (java.io.IOException | java.nio.file.InvalidPathException e) {
+            return "";
+        }
+    }
+
+    private String currentToken() {
+        return credentialFile.isBlank() ? token : readCredential(credentialFile);
     }
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).build();
 
@@ -235,7 +246,7 @@ public class AitBriefService {
         try {
             HttpRequest req = HttpRequest.newBuilder(URI.create(url + path)).timeout(timeout)
                     .header("Content-Type", "application/json")
-                    .header("X-AIT-Token", token)
+                    .header("X-AIT-Token", currentToken())
                     .POST(HttpRequest.BodyPublishers.ofString(JSON.writeValueAsString(body), StandardCharsets.UTF_8))
                     .build();
             HttpResponse<String> res = http.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
@@ -253,7 +264,7 @@ public class AitBriefService {
     }
 
     private boolean disabled() {
-        return url.isBlank() || token.isBlank();
+        return url.isBlank() || currentToken().isBlank();
     }
 
     private void requireEnabled() {

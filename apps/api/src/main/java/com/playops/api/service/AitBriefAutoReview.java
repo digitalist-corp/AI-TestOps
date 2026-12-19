@@ -1,6 +1,5 @@
 package com.playops.api.service;
 
-import com.playops.api.entity.AiModelProvider;
 import com.playops.api.entity.AitBriefPreference;
 import com.playops.api.repository.AitBriefPreferenceRepository;
 import com.playops.api.repository.UserRepository;
@@ -52,7 +51,7 @@ public class AitBriefAutoReview {
     }
 
     private boolean available() {
-        return brief.enabled() && (ai.hasKey(AiModelProvider.CLAUDE) || ai.hasKey(AiModelProvider.GPT));
+        return brief.enabled() && ai.hasKey(ai.getDefaultProvider());
     }
 
     void process(String projectId, Long executionId) {
