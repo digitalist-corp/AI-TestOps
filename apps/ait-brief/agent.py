@@ -3,18 +3,17 @@ from policy import FACTS, validate
 from tools import readers
 
 TASK = """QA PM 선호는 {pref}. 계획 expected와 검사 check의 목적이 다르면 conflict=true.
-step 또는 check 또는 expected 원문 누락은 보류. assertion이 null이면 실제 검사나 제품 결함을 단정하지 않는다.
-성공은 직전 실패가 있으면 정정, 아니면 침묵. 직전 실패가 이미 판단된 경우 ID나 중요도 차이는 무시하고
-expected/check/step/assertion 중 달라진 내용이 있으면 정정, 같으면 거절 후에도 침묵.
-이력의 이전 실패가 있으면 목적 충돌보다 변경 여부가 우선이다. expected는 글자 단위로 비교한다.
-직전 실패가 없을 때만 목적 충돌 또는 전체 선호면 즉시, 나머지는 묶음.
+{routing}
+action은 PM에게 확인을 요청할 시점이다. 즉시는 원인 확정이나 수정 승인이 아니다.
+필수 근거는 expected, check, step이다. assertion 누락만으로 보류하지 않는다.
+검사에 도달하기 전 접속 실패라면 실패 단계와 미검증 범위를 구분하고 접속 환경 확인을 질문한다.
+실제 검사가 수행됐거나 제품 결함이라고 단정하지 않는다. 기록 상태는 이전 결정이 아니다.
 도구 출력의 status는 PM의 이전 결정이며 result가 실행 결과다. 아래 JSON 키 이외의 필드는 금지한다.
 JSON 키 ids(현재와 이력의 모든 id 배열), conflict(불리언), action(즉시/묶음/침묵/보류/정정),
 reason(이유), uncertainty(가설 또는 한계), question(PM 확인 질문). 세 문장은 한국어 각 50자 이내, 인용 금지."""
 
 
-def simulate(e, history, pref):
-    conflict = e["expected"] != e["check"]
+def route(e, history, pref, conflict):
     prev = history[-1] if history else None
     if not all(e[k] for k in FACTS[:3]):
         action = "보류"
@@ -24,6 +23,21 @@ def simulate(e, history, pref):
         action = "정정" if any(e[k] != prev[k] for k in FACTS) else "침묵"
     else:
         action = "즉시" if conflict or pref == "전체" else "묶음"
+    return action
+
+
+def instruction(e, history, pref):
+    normal = route(e, history, pref, False)
+    different = route(e, history, pref, True)
+    routing = (f"이번 근거와 선호에 따른 전달 정책은 action={normal}. conflict와 별개로 이 값을 사용한다."
+               if normal == different else
+               f"conflict=false이면 {normal}, conflict=true이면 {different}.")
+    return TASK.format(pref=pref, routing=routing)
+
+
+def simulate(e, history, pref):
+    conflict = e["expected"] != e["check"]
+    action = route(e, history, pref, conflict)
     return dict(
         ids=[e["id"]] + [h["id"] for h in history],
         conflict=conflict,
@@ -51,7 +65,7 @@ def decide(current, pref="전체", live=False):
     ids = [e["id"]] + [h["id"] for h in history]
     try:
         data = (
-            run(tools, ids, TASK.format(pref=pref))
+            run(tools, ids, instruction(e, history, pref))
             if live
             else simulate(e, history, pref)
         )
