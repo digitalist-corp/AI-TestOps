@@ -5,6 +5,7 @@ late, concurrent or post-restart signals never save twice or override a rejectio
 Local outbox only; nothing is sent to a real server.
 """
 
+import hashlib
 import json
 import sqlite3
 import threading
@@ -39,6 +40,12 @@ class Review:
         self._db.execute(
             "CREATE TABLE IF NOT EXISTS review_decisions"
             " (request_id TEXT PRIMARY KEY, decision TEXT NOT NULL, card TEXT)"
+        )
+        # One agent judgment per (request, user, preference); decisions above stay shared per request.
+        self._db.execute(
+            "CREATE TABLE IF NOT EXISTS review_judgments (request_id TEXT NOT NULL,"
+            " user_hash TEXT NOT NULL, pref TEXT NOT NULL, card TEXT NOT NULL,"
+            " PRIMARY KEY (request_id, user_hash, pref))"
         )
         saver = SqliteSaver(sqlite3.connect(path, timeout=30, check_same_thread=False))
         graph = StateGraph(State)
@@ -111,7 +118,25 @@ class Review:
             "card": state.values["card"],
         }
 
+    def remember(self, request_id, user, pref, card):
+        """Store a judgment; the first one wins. Only the user key's hash is kept."""
+        self._db.execute(
+            "INSERT OR IGNORE INTO review_judgments VALUES (?, ?, ?, ?)",
+            (request_id, _hash(user), pref, json.dumps(card, ensure_ascii=False)),
+        )
+
+    def recall(self, request_id, user, pref):
+        row = self._db.execute(
+            "SELECT card FROM review_judgments WHERE request_id = ? AND user_hash = ? AND pref = ?",
+            (request_id, _hash(user), pref),
+        ).fetchone()
+        return json.loads(row[0]) if row else None
+
     def count(self):
         return self._db.execute(
             "SELECT COUNT(*) FROM review_decisions WHERE card IS NOT NULL"
         ).fetchone()[0]
+
+
+def _hash(user):
+    return hashlib.sha256(user.encode()).hexdigest()

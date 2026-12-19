@@ -19,6 +19,17 @@ public class AitBriefController {
         this.service = service;
     }
 
+    @GetMapping("/preferences")
+    public AitBriefService.Preferences preferences(@PathVariable String projectId, HttpServletRequest http) {
+        return service.preferences(projectId, (User) http.getAttribute("currentUser"));
+    }
+
+    @PostMapping("/preferences")
+    public AitBriefService.Preferences updatePreferences(@PathVariable String projectId,
+            @RequestBody AitBriefService.Preferences body, HttpServletRequest http) {
+        return service.updatePreferences(projectId, (User) http.getAttribute("currentUser"), body);
+    }
+
     @GetMapping
     public View view(@PathVariable String projectId, @RequestParam String specPath, @RequestParam String grep,
                      HttpServletRequest http) {

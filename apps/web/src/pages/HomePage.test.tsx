@@ -42,7 +42,7 @@ const row = (over: Partial<PlanItem>): PlanItem => ({
 const items = [
   row({}),
   row({ grep: '결제', title: '결제', lastStatus: 'FAILED', dueDate: '2000-01-01' }),
-  row({ grep: '탈퇴', title: '탈퇴', lastStatus: null, assignee: '민지', assigneeUserId: 9, dueDate: '2026-12-01' }),
+  row({ grep: '탈퇴', title: '탈퇴', lastStatus: null, assignee: '민지', assigneeUserId: 9, dueDate: ago(-30).slice(0, 10) }),
 ];
 
 beforeEach(() => {

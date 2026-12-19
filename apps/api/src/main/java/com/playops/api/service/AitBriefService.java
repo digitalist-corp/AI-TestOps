@@ -7,6 +7,9 @@ import com.playops.api.dto.AitBriefDtos.View;
 import com.playops.api.dto.DefectDtos.Defect;
 import com.playops.api.dto.PlanDtos.PlanItem;
 import com.playops.api.entity.ProjectRole;
+import com.playops.api.entity.AitBriefPreference;
+import com.playops.api.repository.AitBriefPreferenceRepository;
+import org.springframework.transaction.annotation.Transactional;
 import com.playops.api.entity.User;
 import com.playops.api.entity.UserRole;
 import com.playops.api.exception.ApiException;
@@ -66,16 +69,24 @@ public class AitBriefService {
     private final DefectService defects;
     private final PlanService plans;
     private final ProjectMemberService members;
+    private final AitBriefPreferenceRepository settings;
     private final String url;
-    private final String token;
+    private String token;
+
+    @Value("${playops.ait-brief.credential-file:}")
+    void useSharedCredential(String file) throws java.io.IOException {
+        if (!file.isBlank()) token = java.nio.file.Files.readString(java.nio.file.Path.of(file)).strip();
+    }
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).build();
 
     public AitBriefService(DefectService defects, PlanService plans, ProjectMemberService members,
+                           AitBriefPreferenceRepository settings,
                            @Value("${playops.ait-brief.url:}") String url,
                            @Value("${playops.ait-brief.token:}") String token) {
         this.defects = defects;
         this.plans = plans;
         this.members = members;
+        this.settings = settings;
         this.url = url == null ? "" : url.replaceAll("/+$", "");
         this.token = token == null ? "" : token;
     }
@@ -85,17 +96,66 @@ public class AitBriefService {
 
     private record Built(String requestId, Evidence evidence, List<Evidence> history, boolean fresh) {}
 
+    public record Preferences(String preference, Boolean autoReview) {}
+
+    private AitBriefPreference findPreference(String projectId, User user) {
+        return settings.findByProjectIdAndUserId(projectId, user.getId())
+                .orElseGet(() -> new AitBriefPreference(projectId, user.getId(), "핵심", false));
+    }
+
+    public Preferences preferences(String projectId, User user) {
+        requireDecider(projectId, user);
+        var row = findPreference(projectId, user);
+        return new Preferences(row.getPreference(), row.isAutoReview());
+    }
+
+    @Transactional
+    public Preferences updatePreferences(String projectId, User user, Preferences input) {
+        requireDecider(projectId, user);
+        if (input == null || input.autoReview() == null ||
+                !("전체".equals(input.preference()) || "핵심".equals(input.preference()))) {
+            throw new ApiException(400, "검토 선호와 자동 검토 설정을 확인해 주세요.");
+        }
+        var row = findPreference(projectId, user);
+        row.update(input.preference(), input.autoReview());
+        settings.save(row);
+        return input;
+    }
+
+    boolean enabled() { return !disabled(); }
+
     public View view(String projectId, String specPath, String grep, User user) {
         Built b = build(projectId, specPath, grep);
         if (disabled()) return new View(b.requestId(), "DISABLED", b.fresh(), false, false, null);
-        return toView(b.requestId(), post("/state", Map.of("requestId", b.requestId()), SHORT), b.fresh(), canDecide(projectId, user));
+        boolean allowed = canDecide(projectId, user);
+        Map<String, Object> query = new java.util.HashMap<>();
+        query.put("requestId", b.requestId());
+        if (allowed) {
+            query.put("pref", findPreference(projectId, user).getPreference());
+            query.put("userKey", String.valueOf(user.getId()));
+        }
+        return toView(b.requestId(), post("/state", query, SHORT), b.fresh(), allowed);
     }
 
     public View analyze(String projectId, String specPath, String grep, User user) {
         requireEnabled();
         requireDecider(projectId, user);
         Built b = build(projectId, specPath, grep);
-        Map<String, Object> body = Map.of("requestId", b.requestId(), "evidence", b.evidence(), "history", b.history(), "pref", "핵심");
+        return submit(projectId, b, user, findPreference(projectId, user).getPreference());
+    }
+
+    void autoAnalyze(String projectId, Defect defect, Long executionId, User user) {
+        requireEnabled();
+        requireDecider(projectId, user);
+        Built b = build(projectId, defect.specPath(), defect.grep());
+        if (!b.fresh() || !("EX-" + executionId).equals(b.evidence().id())) return;
+        var preference = findPreference(projectId, user);
+        if (preference.isAutoReview()) submit(projectId, b, user, preference.getPreference());
+    }
+
+    private View submit(String projectId, Built b, User user, String preference) {
+        Map<String, Object> body = Map.of("requestId", b.requestId(), "evidence", b.evidence(), "history", b.history(),
+                "pref", preference, "userKey", String.valueOf(user.getId()), "projectId", projectId);
         return toView(b.requestId(), post("/analyze", body, LONG), b.fresh(), true);
     }
 
@@ -134,7 +194,7 @@ public class AitBriefService {
                 : new Evidence("EX-" + d.resolvedExecutionId(), expected, check, assertion, failure.step(), "성공", owner);
         // 시간은 관찰(검사 원문 · 실패 단계)에서만 지운다. 계획 기대값 · 검사 설명의 시간은 요구사항이다
         List<String> facts = new ArrayList<>(Arrays.asList(evidence.result(), expected, check,
-                withoutTimes(assertion), withoutTimes(evidence.step())));
+                withoutTimes(assertion), withoutTimes(evidence.step()), String.valueOf(d.firstFailedExecutionId())));
         return new Built(requestId(projectId, specPath, grep, facts), evidence, open ? List.of() : List.of(failure), open);
     }
 
@@ -200,7 +260,7 @@ public class AitBriefService {
         if (disabled()) throw new ApiException(409, "AIT Brief 분석기가 꺼져 있어요.");
     }
 
-    private boolean canDecide(String projectId, User user) {
+    boolean canDecide(String projectId, User user) {
         return user != null && (user.getRole() == UserRole.ADMIN
                 || members.roleOf(projectId, user).orElse(null) == ProjectRole.PM);
     }

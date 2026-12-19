@@ -79,7 +79,7 @@ class AitBriefServiceTest {
     }
 
     private AitBriefService service() {
-        return new AitBriefService(defects, plans, members, "http://127.0.0.1:" + adapter.getAddress().getPort(), "test-token-123456");
+        return new AitBriefService(defects, plans, members, mock(com.playops.api.repository.AitBriefPreferenceRepository.class), "http://127.0.0.1:" + adapter.getAddress().getPort(), "test-token-123456");
     }
 
     private void openDefect() {
@@ -154,7 +154,7 @@ class AitBriefServiceTest {
 
     @Test
     void disabledWithoutAdapterAndNeverCalls() {
-        AitBriefService off = new AitBriefService(defects, plans, members, "", "");
+        AitBriefService off = new AitBriefService(defects, plans, members, mock(com.playops.api.repository.AitBriefPreferenceRepository.class), "", "");
         assertThat(off.view("p1", "tests/demo.spec.ts", "문의하기", pm).status()).isEqualTo("DISABLED");
         assertThatThrownBy(() -> off.analyze("p1", "tests/demo.spec.ts", "문의하기", pm))
                 .isInstanceOf(ApiException.class).extracting("status").isEqualTo(409);
@@ -204,6 +204,7 @@ class AitBriefServiceTest {
         assertThatThrownBy(() -> service().analyze("p1", "tests/demo.spec.ts", "문의하기", member))
                 .isInstanceOf(ApiException.class).extracting("status").isEqualTo(403);
         assertThat(service().view("p1", "tests/demo.spec.ts", "문의하기", member).canDecide()).isFalse();
+        assertThat(bodies.get(bodies.size()-1).has("userKey")).isFalse();
         String rid = currentRequestId();
         assertThatThrownBy(() -> service().decide("p1", new DecisionRequest("tests/demo.spec.ts", "문의하기", rid, "approve"), member))
                 .isInstanceOf(ApiException.class).extracting("status").isEqualTo(403);
@@ -250,7 +251,7 @@ class AitBriefServiceTest {
 
     @Test
     void adapterDownIsServiceUnavailable() {
-        AitBriefService down = new AitBriefService(defects, plans, members, "http://127.0.0.1:9", "test-token-123456");
+        AitBriefService down = new AitBriefService(defects, plans, members, mock(com.playops.api.repository.AitBriefPreferenceRepository.class), "http://127.0.0.1:9", "test-token-123456");
         assertThatThrownBy(() -> down.analyze("p1", "tests/demo.spec.ts", "문의하기", pm))
                 .isInstanceOf(ApiException.class).extracting("status").isEqualTo(503);
     }
@@ -277,11 +278,22 @@ class AitBriefServiceTest {
     }
 
     private static Defect defect(String status, String error, Long resolvedId) {
+        return defect(status, error, resolvedId, 11L);
+    }
+
+    @Test
+    void recurrenceAfterPassNeedsFreshDecision() {
+        String old = requestIdFor("계획 표 행 2개", COUNT_ERROR);
+        when(defects.find("p1", "tests/demo.spec.ts", "문의하기")).thenReturn(defect("OPEN", COUNT_ERROR, null, 21L));
+        assertThat(currentRequestId()).isNotEqualTo(old);
+    }
+
+    private static Defect defect(String status, String error, Long resolvedId, long first) {
         Instant t = Instant.parse("2026-12-15T00:00:00Z");
-        List<DefectRun> runs = new ArrayList<>(List.of(new DefectRun(11L, "FAILED", t, null), new DefectRun(12L, "FAILED", t, null)));
+        List<DefectRun> runs = new ArrayList<>(List.of(new DefectRun(first, "FAILED", t, null), new DefectRun(first + 1, "FAILED", t, null)));
         if (resolvedId != null) runs.add(new DefectRun(resolvedId, "PASSED", t, null));
         return new Defect("tests/demo.spec.ts", "문의하기", "문의하기 링크가 보인다", "시연 확인", status, "게스트", 2L, 2,
-                11L, t, resolvedId != null ? resolvedId : 12L, t, resolvedId, resolvedId == null ? null : t,
+                first, t, resolvedId != null ? resolvedId : first + 1, t, resolvedId, resolvedId == null ? null : t,
                 error, List.of(), runs, "UNKNOWN");
     }
 }

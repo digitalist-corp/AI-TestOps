@@ -125,7 +125,7 @@ jobs:
           # api/web은 소스를 바인드 마운트해 핫리로드된다
           # (gradle --continuous + Spring DevTools, vite HMR) — 재빌드가 필요 없다.
           # worker는 이미지에 소스를 COPY하므로 재빌드해야 반영된다.
-          if printf '%s\n' "$CHANGED" | grep -qE '^(docker-compose\.dev\.yml|apps/worker/|apps/web/package|apps/api/Dockerfile)'; then
+          if printf '%s\n' "$CHANGED" | grep -qE '^(docker-compose\.dev\.yml|apps/worker/|apps/ait-brief/|apps/web/package|apps/api/Dockerfile)'; then
             echo "--- 이미지 재빌드 필요 ---"
             docker compose -f docker-compose.dev.yml up -d --build
           else

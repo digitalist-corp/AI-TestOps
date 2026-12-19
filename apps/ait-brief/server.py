@@ -1,7 +1,10 @@
 """Local adapter between the Spring API (AitBriefService) and Deep Agents + the review gate.
 
-Loopback only, shared token required. Spring sends sanitized evidence; unknown fields are dropped.
+Loopback by default, shared token required. Spring sends sanitized evidence; unknown fields are dropped.
 Model mode is fixed per process: mock by default, real Claude only with --live and AIT_MODEL set.
+/analyze and /state take optional userKey (1-256 chars) and pref ("전체" | "핵심", default "핵심").
+With userKey, each judgment is stored per (requestId, userKey, pref) and reused; approve/reject
+stay shared per requestId. Failed judgments are not stored. Without userKey: legacy behaviour.
 
     AIT_TOKEN=... python -m server --port 8765 --db brief-web.sqlite [--live]
 """
@@ -17,6 +20,7 @@ from review import DECISIONS, Review
 
 FIELDS = ("id", "expected", "check", "assertion", "step", "result", "owner")
 OUTCOME = {"묶음": "BUNDLED", "침묵": "SILENT", "보류": "DEFERRED", "정정": "CORRECTED"}
+PREFS = ("전체", "핵심")
 MAX_BODY = 64 * 1024
 
 
@@ -24,19 +28,53 @@ def pick(data):
     return {k: data.get(k) if isinstance(data.get(k), str) else None for k in FIELDS}
 
 
+def who(body):
+    """(userKey or None, pref). No userKey = legacy caller: nothing per-user is stored."""
+    pref = body.get("pref", "핵심")
+    if pref not in PREFS:
+        raise ValueError("pref")
+    if "userKey" not in body:
+        return None, pref
+    user = body["userKey"]
+    if not isinstance(user, str) or not 0 < len(user) <= 256:
+        raise ValueError("userKey")
+    return user, pref
+
+
+def outcome(review, rid, card):
+    if card["action"] == "즉시":
+        return review.status(rid)  # the shared card: approve/reject are kept once per requestId
+    return {"status": OUTCOME[card["action"]], "saved": False, "card": card}
+
+
+def known(review, rid, user, pref):
+    shared = review.status(rid)
+    if user is None or (shared and shared["status"] != "PENDING"):
+        return shared  # legacy view, or a final decision that holds for every user and pref
+    own = review.recall(rid, user, pref)
+    return outcome(review, rid, own) if own else None
+
+
 def analyze(review, body, live):
     rid = body["requestId"]
-    known = review.status(rid)
-    if known:
-        return known  # same evidence again: never a second card or a re-ask after rejection
+    user, pref = who(body)
+    found = known(review, rid, user, pref)
+    if found:
+        return found  # same evidence again: no second agent run, no re-ask after a decision
     history = [dict(pick(h), time=i, status="기록") for i, h in enumerate(body.get("history") or [])]
     row = dict(pick(body["evidence"]), time=len(history), status="기록", eventId=rid, manual=None)
-    card = decide((row, [*history, row]), body.get("pref", "핵심"), live)
-    if card["action"] != "즉시":
-        # ponytail: non-decision outcomes are not stored; clicking analyze again re-runs the agent
-        return {"status": OUTCOME[card["action"]], "saved": False, "card": card}
-    review.start(rid, card)
-    return review.status(rid)
+    # HTTPServer serializes requests. The Deep Agents graph may run tools on worker threads.
+    if os.getenv("AIT_GATEWAY"):
+        os.environ["AIT_CURRENT_PROJECT"] = body["projectId"]
+    try:
+        card = decide((row, [*history, row]), pref, live)
+    finally:
+        os.environ.pop("AIT_CURRENT_PROJECT", None)
+    if card["action"] == "즉시":
+        review.start(rid, card)
+    if user is not None and "error" not in card:
+        review.remember(rid, user, pref, card)  # failed judgments are not stored: the next call retries
+    return outcome(review, rid, card)
 
 
 def handler(review, token, live):
@@ -45,7 +83,7 @@ def handler(review, token, live):
             if not hmac.compare_digest(self.headers.get("X-AIT-Token", ""), token):
                 return self.reply(401, {"error": "unauthorized"})
             size = int(self.headers.get("Content-Length") or 0)
-            if size > MAX_BODY:
+            if not 0 < size <= MAX_BODY:
                 return self.reply(413, {"error": "too large"})
             if self.path not in ("/analyze", "/state", "/decide"):
                 return self.reply(404, {"error": "not found"})
@@ -57,7 +95,7 @@ def handler(review, token, live):
                 if self.path == "/analyze":
                     return self.reply(200, analyze(review, body, live))
                 if self.path == "/state":
-                    return self.reply(200, review.status(rid) or {"status": "NOT_ANALYZED"})
+                    return self.reply(200, known(review, rid, *who(body)) or {"status": "NOT_ANALYZED"})
                 if self.path == "/decide":
                     if body["decision"] not in DECISIONS:
                         return self.reply(400, {"error": "decision"})
@@ -86,7 +124,7 @@ def handler(review, token, live):
 
 def make_server(db, token, live=False, port=0):
     # ponytail: single-threaded server serializes analyses and decisions; threads only if latency matters
-    return HTTPServer(("127.0.0.1", port), handler(Review(db), token, live))
+    return HTTPServer(("0.0.0.0" if os.getenv("AIT_GATEWAY") else "127.0.0.1", port), handler(Review(db), token, live))
 
 
 def main():

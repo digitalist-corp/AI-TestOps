@@ -4,6 +4,7 @@ import json
 import os
 import subprocess
 import tempfile
+import urllib.request
 from uuid import uuid4
 
 from deepagents import create_deep_agent
@@ -13,6 +14,8 @@ from langchain_core.outputs import ChatGeneration, ChatResult
 
 
 def configured():
+    if os.getenv("AIT_GATEWAY"):
+        return "AI-TestOps"
     if os.getenv("AIT_MODEL") != "claude-opus-5-5":
         raise ValueError("AIT_MODEL=claude-opus-5-5 설정 필요")
     return os.environ["AIT_MODEL"]
@@ -47,37 +50,46 @@ class Reader(BaseChatModel):
                 + " 조회 결과 "
                 + json.dumps(data, ensure_ascii=False)
             )
-        with tempfile.TemporaryDirectory() as cwd:
-            proc = subprocess.run(
-                [
-                    "claude",
-                    "-p",
-                    "--model",
-                    self.model,
-                    "--tools",
-                    "",
-                    "--strict-mcp-config",
-                    "--no-session-persistence",
-                    "--output-format",
-                    "json",
-                ],
-                input=prompt,
-                cwd=cwd,
-                text=True,
-                capture_output=True,
-                timeout=120,
-                check=True,
+        if self.model == "AI-TestOps":
+            request = urllib.request.Request(
+                os.environ["AIT_GATEWAY"],
+                data=json.dumps({"projectId": os.getenv("AIT_CURRENT_PROJECT"), "prompt": prompt}).encode(),
+                headers={"Content-Type": "application/json", "X-AIT-Token": os.environ["AIT_TOKEN"]},
             )
-        response = json.loads(proc.stdout)
-        if response["is_error"] or self.model not in response["modelUsage"]:
-            raise ValueError("모델 확인 실패")
-        raw = (
-            response["result"]
-            .strip()
-            .removeprefix("```json")
-            .removesuffix("```")
-            .strip()
-        )
+            with urllib.request.urlopen(request, timeout=120) as response:
+                raw = response.read().decode().strip().removeprefix("```json").removesuffix("```").strip()
+        else:
+            with tempfile.TemporaryDirectory() as cwd:
+                proc = subprocess.run(
+                    [
+                        "claude",
+                        "-p",
+                        "--model",
+                        self.model,
+                        "--tools",
+                        "",
+                        "--strict-mcp-config",
+                        "--no-session-persistence",
+                        "--output-format",
+                        "json",
+                    ],
+                    input=prompt,
+                    cwd=cwd,
+                    text=True,
+                    capture_output=True,
+                    timeout=120,
+                    check=True,
+                )
+            response = json.loads(proc.stdout)
+            if response["is_error"] or self.model not in response["modelUsage"]:
+                raise ValueError("모델 확인 실패")
+            raw = (
+                response["result"]
+                .strip()
+                .removeprefix("```json")
+                .removesuffix("```")
+                .strip()
+            )
         names = json.loads(raw).get("calls", [])
         if any(n not in self.allowed or n in data for n in names) or len(names) != len(
             set(names)

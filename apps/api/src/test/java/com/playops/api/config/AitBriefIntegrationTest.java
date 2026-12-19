@@ -109,6 +109,15 @@ class AitBriefIntegrationTest {
     void pmDecidesOnRealDefectEvidenceAndMembersOnlyRead() throws Exception {
         String pm = login("demo-pm", "demo-pm-test-pass-1");
         String guest = call(post("/api/auth/guest"), null, 200).get("token").asText();
+        String prefs = "/api/projects/example.com/defects/brief/preferences";
+        call(get(prefs), guest, 403);
+        call(post(prefs).content("{}"), guest, 403);
+        assertThat(call(get(prefs), pm, 200).path("autoReview").asBoolean(true)).isFalse();
+        call(post(prefs).content("{\"preference\":\"invalid\",\"autoReview\":true}"), pm, 400);
+        call(post(prefs).content("{\"preference\":\"전체\",\"autoReview\":true}"), pm, 200);
+        JsonNode settings = call(get(prefs), pm, 200);
+        assertThat(settings.path("preference").asText()).isEqualTo("전체");
+        assertThat(settings.path("autoReview").asBoolean()).isTrue();
         JsonNode defect = null;
         for (JsonNode d : call(get("/api/projects/example.com/defects?status=OPEN"), pm, 200).get("defects")) {
             if (d.get("title").asText().equals(DemoDataSeeder.FAILING)) defect = d;
@@ -126,6 +135,9 @@ class AitBriefIntegrationTest {
         JsonNode analyzed = call(post("/api/projects/example.com/defects/brief").content(key + "}"), pm, 200);
         assertThat(analyzed.get("status").asText()).isEqualTo("PENDING");
         JsonNode sent = SENT.get(0);
+        assertThat(sent.at("/body/pref").asText()).isEqualTo("전체");
+        assertThat(sent.at("/body/userKey").asText()).isNotBlank();
+        assertThat(analyzed.get("requestId")).isEqualTo(seen.get("requestId"));
         assertThat(sent.get("token").asText()).isEqualTo("integration-token-1");
         assertThat(sent.at("/body/evidence/check").asText()).contains(DemoDataSeeder.FAILING);
         assertThat(sent.at("/body/evidence/assertion").asText()).isEqualTo("Error: expect(locator).toBeVisible() failed");

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useState } from 'react';
 import { Check, Loader2, X } from 'lucide-react';
-import { api, type AitBriefCard, type AitBriefStatus, type AitBriefView } from '@/api/client';
+import { api, type AitBriefCard, type AitBriefPreferences, type AitBriefStatus, type AitBriefView } from '@/api/client';
 import type { PlanItemKey } from '@/types';
 import { Button } from '@/components/ui/Button';
 import { Badge, type BadgeProps } from '@/components/ui/Badge';
@@ -14,9 +14,9 @@ const STATUS: Partial<Record<AitBriefStatus, { label: string; variant: BadgeProp
   EXPIRED: { label: '만료됨 · 저장하지 않았어요', variant: 'neutral' },
   STALE: { label: '최신 결과가 바뀌어 저장하지 않았어요', variant: 'neutral' },
   BUNDLED: { label: '묶음 보관 · 지금 확인할 필요는 없어요', variant: 'info' },
-  SILENT: { label: '새로 판단할 내용이 없어요', variant: 'neutral' },
+  SILENT: { label: '변경된 근거가 없어 다시 알리지 않았어요', variant: 'neutral' },
   DEFERRED: { label: '근거 부족으로 보류했어요', variant: 'warning' },
-  CORRECTED: { label: '후속 실행에서 성공해 정정했어요 · 저장하지 않아요', variant: 'success' },
+  CORRECTED: { label: '근거가 바뀌어 정정했어요 · 저장하지 않아요', variant: 'success' },
 };
 
 const FACTS: { key: keyof NonNullable<AitBriefCard['observation']>; label: string; empty: string }[] = [
@@ -120,7 +120,7 @@ export function AitBriefPanel({
 
       {view?.status === 'DISABLED' && (
         <p className="text-xs text-muted-foreground">
-          AIT Brief 분석기가 꺼져 있어요. 관리자가 로컬 어댑터를 연결하면 쓸 수 있어요.
+          AIT Brief 분석기가 꺼져 있어요. 관리자가 어댑터를 연결하면 쓸 수 있어요.
         </p>
       )}
 
@@ -142,6 +142,23 @@ export function AitBriefPanel({
         ))}
 
       {card && <BriefCard card={card} />}
+      {view && view.status !== 'DISABLED' && (
+        <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+          <Button size="xs" variant="outline" disabled={busy !== null} onClick={() => load()}>검토 상태 새로고침</Button>
+          {card && (
+            <details>
+              <summary className="cursor-pointer text-primary">판단 이력과 근거</summary>
+              <ol className="mt-2 space-y-1">
+                <li>실행 근거 {card.ids?.join(' · ') || '미확인'}</li>
+                {card.tools?.includes('read_case_evidence') && <li>계획과 검사 내용 조회</li>}
+                {card.tools?.includes('read_history') && <li>이전 기록 조회</li>}
+                {!!card.changes?.length && <li>바뀐 항목 {card.changes.map((key) => FACTS.find((f) => f.key === key)?.label ?? key).join(' · ')}</li>}
+                <li>검토 결과 {card.action ?? '미확인'} · {view.saved ? '발신함 저장 완료' : '발신함에 저장되지 않음'}</li>
+              </ol>
+            </details>
+          )}
+        </div>
+      )}
 
       {view?.status === 'PENDING' &&
         (view.canDecide ? (
@@ -228,5 +245,83 @@ function BriefCard({ card }: { card: AitBriefCard }) {
         )}
       </dl>
     </div>
+  );
+}
+
+/** 상위에서 프로젝트와 사용자별로 분리하고 PM·관리자에게만 표시한다. */
+export function BriefPreferences({ projectId, aiEnabled, onSaved }: {
+  projectId: string;
+  aiEnabled: boolean;
+  onSaved: () => void;
+}) {
+  const [saved, setSaved] = useState<AitBriefPreferences | null>(null);
+  const [draft, setDraft] = useState<AitBriefPreferences | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState('');
+  const [retry, setRetry] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    setMessage('');
+    api.defects.briefPreferences(projectId).then((value) => {
+      if (active) setSaved(value);
+    }).catch((err) => {
+      if (active && err?.status !== 403) setMessage('내 검토 설정을 불러오지 못했어요.');
+    });
+    return () => { active = false; };
+  }, [projectId, retry]);
+
+  async function save() {
+    if (!draft || saving) return;
+    setSaving(true);
+    setMessage('');
+    try {
+      setSaved(await api.defects.saveBriefPreferences(projectId, draft));
+      setDraft(null);
+      setMessage('저장했어요.');
+      onSaved();
+    } catch (err) {
+      if ((err as { status?: number })?.status === 403) setSaved(null);
+      else setMessage('설정을 저장하지 못했어요. 다시 시도해 주세요.');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  if (!saved) return message ? (
+    <p className="text-sm text-muted-foreground">{message} <Button size="xs" variant="outline" onClick={() => setRetry(retry + 1)}>다시 시도</Button></p>
+  ) : null;
+  const value = draft ?? saved;
+  const dirty = saved.autoReview !== value.autoReview || saved.preference !== value.preference;
+  return (
+    <section aria-label="내 AIT Brief 설정" className="space-y-2 rounded-md border border-border bg-card p-3">
+      <div className="flex flex-wrap items-center gap-4 text-sm">
+        <h4 className="font-medium">AIT Brief · 내 검토 설정</h4>
+        <select aria-label="검토 범위" disabled={saving} className="h-8 rounded-sm border border-border bg-card px-2"
+          value={value.preference} onChange={(e) => {
+            setMessage('');
+            setDraft({ ...value, preference: e.target.value === '전체' ? '전체' : '핵심' });
+          }}>
+          <option value="핵심">핵심만 확인</option>
+          <option value="전체">전체 확인</option>
+        </select>
+        <label className="flex items-center gap-2">
+          <input type="checkbox" disabled={saving} checked={value.autoReview}
+            onChange={(e) => { setMessage(''); setDraft({ ...value, autoReview: e.target.checked }); }} />
+          실행 후 자동 검토
+        </label>
+        <Button size="xs" disabled={!dirty || saving} onClick={save}>{saving ? '저장 중' : '설정 저장'}</Button>
+        <span role="status" className="text-xs text-muted-foreground">{message}</span>
+      </div>
+      <p className="text-xs text-muted-foreground">
+        {value.preference === '핵심' ? '일반 실패는 묶고 확인할 쟁점만 바로 보여 줘요.' : '일반 실패도 바로 검토해요.'}
+        {' '}자동 검토는 이 프로젝트에서 내 계정에만 적용되며 승인이나 발송은 하지 않아요.
+      </p>
+      {(!aiEnabled || value.autoReview || saved.autoReview) && (
+        <p className="text-xs text-muted-foreground">
+          브라우저의 AI 스위치를 꺼도 서버의 자동 검토 설정은 유지돼요. 자동 검토를 끄려면 체크를 해제하고 저장하세요.
+        </p>
+      )}
+    </section>
   );
 }

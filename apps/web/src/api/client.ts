@@ -50,6 +50,7 @@ import { parseChatStreamEvent, readSseStream } from '@/lib/sseParser';
  * status: DISABLED(어댑터 미연결) · NOT_ANALYZED · PENDING(PM 결정 대기) · APPROVED(로컬 발신함 1건) · REJECTED · CANCELLED ·
  * EXPIRED · STALE(최신 결과가 바뀌어 저장 안 함) · BUNDLED · SILENT · DEFERRED(근거 부족) · CORRECTED(후속 성공).
  */
+export type AitBriefPreferences = { preference: '전체' | '핵심'; autoReview: boolean };
 export type AitBriefStatus =
   | 'DISABLED' | 'NOT_ANALYZED' | 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED' | 'EXPIRED' | 'STALE'
   | 'BUNDLED' | 'SILENT' | 'DEFERRED' | 'CORRECTED';
@@ -656,6 +657,13 @@ export const api = {
       request<import('@/types').AppFixView>(`/api/projects/${projectId}/defects/fix-proposals`, {
         method: 'POST',
         body: JSON.stringify({ specPath: key.specPath, grep: key.grep, executionId }),
+      }),
+    briefPreferences: (projectId: string) =>
+      request<AitBriefPreferences>(`/api/projects/${projectId}/defects/brief/preferences`),
+    saveBriefPreferences: (projectId: string, options: AitBriefPreferences) =>
+      request<AitBriefPreferences>(`/api/projects/${projectId}/defects/brief/preferences`, {
+        method: 'POST',
+        body: JSON.stringify(options),
       }),
     /** AIT Brief 카드와 결정 상태 (새로고침해도 서버가 기억한다) */
     brief: (projectId: string, key: import('@/types').PlanItemKey) =>
