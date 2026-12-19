@@ -53,3 +53,33 @@ def test_model_cannot_spoof_card(monkeypatch):
     monkeypatch.setattr("agent.run", injected)
     result = decide(Replay().receive(*sample(1)), live=True)
     assert result["action"] == "보류"
+
+
+@pytest.mark.parametrize("pref,expected,route", [
+    ("전체", "팀원에게 계획 표만 표시", "즉시"),
+    ("핵심", "팀원에게 계획 표만 표시", None),
+    ("전체", None, "보류"),
+])
+def test_pre_assertion_failure_routing(monkeypatch, pref, expected, route):
+    seen = []
+    def capture(tools, ids, task):
+        seen.append(task)
+        return dict(ids=ids, tools=[t.__name__ for t in tools], model="test",
+                    reason="로그인 주소 해석 실패", uncertainty="권한 검사에 도달하지 않음",
+                    question="접속 주소를 확인할까요?", conflict=False, action=route or "묶음")
+    monkeypatch.setattr("agent.run", capture)
+    row = dict(id="EX-42", eventId="x", time=0, result="실패", expected=expected,
+               check="팀원 권한 확인", step="page.goto: ERR_NAME_NOT_RESOLVED", assertion=None)
+    card = decide((row, [row]), pref, live=True)
+    assert card["action"] == (route or "묶음") and "error" not in card
+    assert (f"action={route}" if route else "conflict=false이면 묶음") in seen[0]
+    assert "assertion 누락만으로 보류하지 않는다" in seen[0]
+
+
+def test_invalid_model_choice_stays_blocked(monkeypatch):
+    from agent import simulate
+    def conflict(tools, ids, task):
+        return dict(simulate(tools[0](), [], "전체"), action="보류")
+    monkeypatch.setattr("agent.run", conflict)
+    result = decide(Replay().receive(*sample(1)), "전체", live=True)
+    assert result["error"] == "정책 충돌" and result["action"] == "보류"
