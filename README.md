@@ -143,7 +143,7 @@ apps/
   ait-brief    # 개인별 검토 질문 생성, 결정 기록과 발신함
   worker       # 테스트 실행 워커
 playwright-projects/playops-self   # 플랫폼 자체 회귀 테스트
-docs/                              # 설계 · 계약 · 인수인계 · 과제 산출물
+docs/                              # 기술 계약 · 운영 자료 · 문서 색인
 ```
 
 - **`api`만 `docker.sock`과 Git 자격 증명을 가집니다.** 실행 컨테이너는 체크아웃된 코드만 받고, 결과와 diff는 볼륨에 남기면 `api`가 반영합니다.
@@ -169,8 +169,7 @@ docs/                              # 설계 · 계약 · 인수인계 · 과제 
 - 설계: [Architecture](docs/architecture.md) · [To-Be](docs/tobe-architecture.md) · [AI 통합](docs/ai-integration-architecture.md) · [AI Job Spec](docs/ai-job-spec.md) · [LangGraph 배치 결정](docs/langgraph-placement-decision.md)
 - 계약: [사이트맵 API](docs/sitemap-api-contract.md) · [시나리오 · 환경 관리](docs/scenario-env-management.md)
 - 운영: [Runtime Sizing](docs/ops-sizing.md) · [첫 실행 문제 해결](docs/first-run-troubleshooting.md)
-- 기록: [개발계획 v2](docs/dev-plan-v2.md) · [인수인계](docs/handoff)
-- 과제 산출물(PRD · TRD · 차터 · UI 설계서 · 발표 자료 등 Office 파일)은 저장소 밖에서 관리합니다.
+- [팀 문서 안내](docs/README.md) · V2.0 원본과 화면 설계의 관리 기준
 
 ## 기여하기
 
@@ -187,7 +186,7 @@ docs/                              # 설계 · 계약 · 인수인계 · 과제 
 | 프로젝트 | **AI-TestOps** — 웹 QA 계획 · 자동 실행 · 결함 검토 · 재검증 |
 | 팀 · 과정 | aQm · 한성대학교 기업연계 캡스톤디자인 |
 | 캡스톤 기간 | 2026-08-28 ~ 2026-12-11 (최종발표) |
-| 기준 문서 | PRD · 차터 · TRD v3.0 (2026-11-17, v4.0 개정 중) · 사용설명서 v3 (2026-11-22) |
+| 기준 문서 | PRD, TRD, 마일스톤, 기능흐름도, 프로그램목록 V2.0 (2026-12-26) |
 | 현황 기준일 | 2026-12-20 · [후속 개발 계획](docs/roadmap.md) |
 
 ### 문제

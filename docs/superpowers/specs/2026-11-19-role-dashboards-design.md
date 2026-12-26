@@ -672,9 +672,9 @@
 ---
 
 **근거로 본 파일**
-- docs/design/qa-dashboard-research.md
+- [qa-dashboard-research.md](https://github.com/digitalist-corp/AI-TestOps/blob/4f02979c4f824f5fe105e95a22504e52a1828ec0/docs/design/qa-dashboard-research.md)
 - docs/demo/시연-순서.md
-- docs/handoff/2026-11-18-LangGraph-개선-인수인계.md (2-3, 2-5, 3-1 ~ 3-3, 4절)
+- [2026-11-18-LangGraph-개선-인수인계.md](https://github.com/digitalist-corp/AI-TestOps/blob/4f02979c4f824f5fe105e95a22504e52a1828ec0/docs/handoff/2026-11-18-LangGraph-개선-인수인계.md) (2-3, 2-5, 3-1 ~ 3-3, 4절)
 - apps/web/src/pages/HomePage.tsx, apps/web/src/pages/HomePage.test.tsx (65 · 72 · 112 ~ 119행)
 - apps/web/src/config/shellNav.ts, apps/web/src/config/projectWorkspace.ts
 - apps/web/src/components/project/PlanTab.tsx, ProjectDashboardTab.tsx, DefectsTab.tsx, ProjectCard.tsx
