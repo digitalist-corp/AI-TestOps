@@ -16,6 +16,10 @@
 - [QA 시트 통합 과제](https://github.com/digitalist-corp/AI-TestOps/issues/206)에서 판정 기능과 역할별 테스트를 추적한다. 배포된 V28 개인 설정과 개발 브랜치의 판정 마이그레이션 번호가 겹친다. 통합 전에 번호와 이력을 확인한다.
 - 변경을 반영하면 원본의 버전과 변경일을 갱신하고 해당 Figma 화면에 같은 기준을 기록한다. 승인 전 기능은 개선안에 둔다.
 
+## 검토 중인 초안
+
+- 요구사항 분석 결과 검토와 화면 흐름도: [기존 제품 기준](requirements/01-as-is-review.md) · [전체 제품 기준(Argent 포함)](requirements/02-to-be-draft.md). 승인되면 Drive 원본과 Figma에 옮긴다.
+
 ## 저장소에 남긴 기술 자료
 
 - [구조](architecture.md), [AI 작업 계약](ai-job-spec.md), [사이트맵 API](sitemap-api-contract.md), [기능별 계약](design/)
