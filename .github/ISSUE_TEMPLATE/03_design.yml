@@ -1,0 +1,23 @@
+name: 설계 및 기술 조사
+description: 설계, API 계약, 기술 검증에 필요한 판단 기준과 산출물을 정합니다.
+title: "[설계] "
+body:
+  - type: textarea
+    id: question
+    attributes:
+      label: 결정할 질문과 범위
+      placeholder: QA를 독립 권한으로 분리할 때 어떤 화면과 API가 달라지는가?
+    validations:
+      required: true
+  - type: textarea
+    id: deliverable
+    attributes:
+      label: 검토 방법과 완료 산출물
+      placeholder: 역할별 접근표를 작성하고 각 역할에서 허용·거부 사례를 하나씩 검증한다.
+    validations:
+      required: true
+  - type: textarea
+    id: decision
+    attributes:
+      label: 결정 사항과 후속 작업
+      description: 검토 후 선택 이유, 미결 사항, 관련 이슈 번호를 갱신하세요. 비공개 문서는 내부 식별자만 적습니다.

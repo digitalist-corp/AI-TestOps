@@ -1,0 +1,29 @@
+name: 상위 과제
+description: 여러 기능과 담당자가 함께 달성할 목표를 묶습니다.
+title: "[EPIC] "
+body:
+  - type: textarea
+    id: scope
+    attributes:
+      label: 목표와 제외 범위
+      placeholder: 역할별 첫 화면에서 다음 업무로 이동한다. 권한 체계 개편은 별도로 진행한다.
+    validations:
+      required: true
+  - type: textarea
+    id: tasks
+    attributes:
+      label: 하위 작업과 의존 관계
+      description: 등록 후 작업별 이슈 번호를 연결하세요. 담당자와 일정은 GitHub의 담당자와 마일스톤으로 관리합니다.
+      placeholder: |
+        - [ ] 역할별 화면과 집계 기준 합의
+        - [ ] 집계 API 및 화면 구현
+        - [ ] 세 역할로 통합 검증
+    validations:
+      required: true
+  - type: textarea
+    id: done
+    attributes:
+      label: 통합 완료 기준
+      placeholder: 각 역할에서 지표를 선택해 해당 목록으로 이동하고 건수와 권한이 일치하는지 확인한다.
+    validations:
+      required: true
